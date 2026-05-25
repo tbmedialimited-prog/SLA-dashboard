@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SLA Console — Warehouse Dispatch & Delivery</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700;9..144,900&family=JetBrains+Mono:wght@400;500;700&family=Inter+Tight:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0e1014;
+    --bg-elev: #161a21;
+    --bg-elev-2: #1d2129;
+    --border: #2a2f3a;
+    --border-soft: #20242c;
+    --fg: #e8eaed;
+    --fg-dim: #9aa1ac;
+    --fg-muted: #6b727d;
+    --accent: #58e0c5;
+    --accent-dim: #2e7d6f;
+    --warn: #ffb547;
+    --bad: #ff5e6c;
+    --good: #58e0c5;
+    --hl: #ffea7a;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg); font-family: 'Inter Tight', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  body {
+    background:
+      radial-gradient(1200px 600px at 80% -200px, #1a2228 0%, transparent 60%),
+      radial-gradient(800px 400px at -10% 110%, #1a1f2a 0%, transparent 50%),
+      var(--bg);
+    min-height: 100vh;
+  }
+
+  .mono { font-family: 'JetBrains Mono', monospace; }
+  .display { font-family: 'Fraunces', serif; font-weight: 900; letter-spacing: -0.02em; }
+
+  /* ---------------- Header ---------------- */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 22px 32px 18px;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 24px;
+    flex-wrap: wrap;
+    background: rgba(14, 16, 20, 0.7);
+    backdrop-filter: blur(8px);
+    position: sticky; top: 0; z-index: 10;
+  }
+  .brand { display: flex; align-items: baseline; gap: 16px; }
+  .brand h1 {
+    margin: 0;
+    font-size: 30px;
+    font-family: 'Fraunces', serif;
+    font-weight: 900;
+    letter-spacing: -0.03em;
+  }
+  .brand h1 .em { color: var(--accent); font-style: italic; font-weight: 500; }
+  .brand .sub {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--fg-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.18em;
+  }
+  .sync-bar {
+    display: flex; gap: 12px; align-items: center;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--fg-dim);
+  }
+  .sync-bar .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 12px var(--accent); }
+  button {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--fg);
+    background: transparent;
+    border: 1px solid var(--border);
+    padding: 8px 14px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  button:hover { border-color: var(--accent); color: var(--accent); }
+  button.primary { background: var(--accent); color: #0e1014; border-color: var(--accent); font-weight: 700; }
+  button.primary:hover { background: #6eebd1; }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* ---------------- Filters ---------------- */
+  .filters {
+    padding: 16px 32px;
+    border-bottom: 1px solid var(--border-soft);
+    display: flex; flex-wrap: wrap; gap: 16px; align-items: center;
+  }
+  .filter-group { display: flex; flex-direction: column; gap: 4px; }
+  .filter-group label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--fg-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+  }
+  select, input[type=number] {
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    color: var(--fg);
+    font-family: 'Inter Tight', sans-serif;
+    font-size: 13px;
+    padding: 7px 10px;
+    min-width: 160px;
+    outline: none;
+  }
+  select:focus, input:focus { border-color: var(--accent); }
+
+  /* ---------------- KPI cards ---------------- */
+  .kpis {
+    padding: 28px 32px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 20px;
+  }
+  .kpi {
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    padding: 22px 22px 20px;
+    position: relative;
+    overflow: hidden;
+  }
+  .kpi::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; width: 3px; height: 100%;
+    background: var(--accent);
+    opacity: 0.6;
+  }
+  .kpi.warn::before { background: var(--warn); }
+  .kpi.bad::before { background: var(--bad); }
+  .kpi .label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--fg-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.18em;
+    margin-bottom: 12px;
+  }
+  .kpi .value {
+    font-family: 'Fraunces', serif;
+    font-weight: 700;
+    font-size: 44px;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    color: var(--fg);
+  }
+  .kpi .value .unit { font-size: 18px; color: var(--fg-dim); font-weight: 500; margin-left: 4px; }
+  .kpi .meta {
+    margin-top: 8px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--fg-dim);
+  }
+  .kpi .delta { color: var(--accent); }
+  .kpi.warn .value { color: var(--warn); }
+  .kpi.bad .value { color: var(--bad); }
+
+  /* ---------------- Section heads ---------------- */
+  .section {
+    padding: 8px 32px 32px;
+  }
+  .section h2 {
+    font-family: 'Fraunces', serif;
+    font-weight: 700;
+    font-size: 22px;
+    margin: 20px 0 14px;
+    letter-spacing: -0.02em;
+    display: flex; align-items: baseline; gap: 12px;
+  }
+  .section h2 .tag {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--fg-muted);
+    letter-spacing: 0.15em;
+    font-weight: 400;
+    text-transform: uppercase;
+  }
+
+  /* ---------------- Table ---------------- */
+  .table-wrap {
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    overflow-x: auto;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th {
+    text-align: left;
+    padding: 12px 14px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--fg-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    border-bottom: 1px solid var(--border);
+    font-weight: 500;
+    background: var(--bg-elev-2);
+    position: sticky; top: 0;
+  }
+  td {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border-soft);
+    color: var(--fg);
+  }
+  td.num { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; text-align: right; }
+  tr:hover td { background: rgba(255,255,255,0.015); }
+
+  .pill {
+    display: inline-block;
+    padding: 3px 8px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    border: 1px solid var(--border);
+  }
+  .pill.ok { color: var(--good); border-color: var(--accent-dim); }
+  .pill.bad { color: var(--bad); border-color: rgba(255,94,108,0.4); }
+  .pill.warn { color: var(--warn); border-color: rgba(255,181,71,0.4); }
+  .pill.muted { color: var(--fg-muted); }
+
+  .rate-bar { display: inline-block; width: 60px; height: 4px; background: var(--border); margin-left: 8px; vertical-align: middle; }
+  .rate-bar > span { display: block; height: 100%; background: var(--accent); }
+  .rate-bar.bad > span { background: var(--bad); }
+  .rate-bar.warn > span { background: var(--warn); }
+
+  .empty {
+    padding: 60px 20px;
+    text-align: center;
+    color: var(--fg-muted);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 0.05em;
+  }
+
+  .toast {
+    position: fixed; bottom: 20px; right: 20px;
+    background: var(--bg-elev-2);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    padding: 12px 16px;
+    font-size: 13px;
+    font-family: 'JetBrains Mono', monospace;
+    max-width: 400px;
+    z-index: 100;
+  }
+  .toast.err { border-left-color: var(--bad); }
+
+  .legend {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--fg-muted);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-top: 6px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1>SLA <span class="em">Console</span></h1>
+    <span class="sub">— Mintsoft × DPD Local</span>
+  </div>
+  <div class="sync-bar">
+    <span class="dot"></span>
+    <span id="sync-status">idle</span>
+    <button id="btn-sync">Sync now</button>
+    <button id="btn-backfill" title="Re-pull last 90 days from Mintsoft">Full backfill</button>
+  </div>
+</header>
+
+<div class="filters">
+  <div class="filter-group">
+    <label>Range</label>
+    <select id="filter-days">
+      <option value="7">Last 7 days</option>
+      <option value="30" selected>Last 30 days</option>
+      <option value="60">Last 60 days</option>
+      <option value="90">Last 90 days</option>
+    </select>
+  </div>
+  <div class="filter-group">
+    <label>Client</label>
+    <select id="filter-client"><option value="">All clients</option></select>
+  </div>
+  <div class="filter-group">
+    <label>Courier</label>
+    <select id="filter-courier"><option value="">All couriers</option></select>
+  </div>
+  <div class="filter-group">
+    <label>SLA Cut-off (UK)</label>
+    <input id="filter-cutoff" type="text" value="13:00" readonly style="background:var(--bg-elev);min-width:80px;color:var(--fg-dim);" />
+  </div>
+</div>
+
+<section class="kpis" id="kpis"></section>
+
+<section class="section">
+  <h2>Per client <span class="tag">/ breakdown</span></h2>
+  <div class="table-wrap">
+    <table id="client-table">
+      <thead>
+        <tr>
+          <th>Client</th>
+          <th class="num">Orders</th>
+          <th class="num">Dispatched</th>
+          <th class="num">Delivered</th>
+          <th class="num">Warehouse SLA</th>
+          <th class="num">Delivery SLA</th>
+          <th class="num">Median transit (h)</th>
+          <th class="num">P90 transit (h)</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <div class="legend">Warehouse SLA = dispatched same working day if ordered before 13:00. Delivery SLA = delivered within 1 working day of dispatch.</div>
+</section>
+
+<section class="section">
+  <h2>Recent orders <span class="tag">/ <span id="orders-total">0</span> in range</span>
+    <span style="margin-left:auto;display:flex;gap:8px;">
+      <select id="filter-status" style="min-width:140px;">
+        <option value="">All statuses</option>
+        <option value="dispatched">Dispatched</option>
+        <option value="delivered">Delivered</option>
+        <option value="in_transit">In transit</option>
+        <option value="breached">SLA breached</option>
+      </select>
+    </span>
+  </h2>
+  <div class="table-wrap">
+    <table id="orders-table">
+      <thead>
+        <tr>
+          <th>Order</th>
+          <th>Client</th>
+          <th>Courier</th>
+          <th>Tracking</th>
+          <th>Created</th>
+          <th>Dispatched</th>
+          <th>Delivered</th>
+          <th class="num">Transit</th>
+          <th>WH SLA</th>
+          <th>Delivery SLA</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</section>
+
+<div id="toast-host"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const fmt = (n, d=1) => n == null ? '—' : Number(n).toFixed(d);
+const pct = (n) => n == null ? '—' : `${n}%`;
+
+const state = {
+  days: 30,
+  client: '',
+  courier: '',
+  status: '',
+};
+
+function toast(msg, isError=false) {
+  const host = $('toast-host');
+  const el = document.createElement('div');
+  el.className = 'toast' + (isError ? ' err' : '');
+  el.textContent = msg;
+  host.appendChild(el);
+  setTimeout(() => el.remove(), 4000);
+}
+
+async function api(path, opts={}) {
+  const r = await fetch(path, opts);
+  if (!r.ok) throw new Error(`${path} -> ${r.status}`);
+  return r.json();
+}
+
+function fmtDateTime(s) {
+  if (!s) return '—';
+  const d = new Date(s);
+  if (isNaN(d)) return s;
+  return d.toLocaleString('en-GB', { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit' });
+}
+
+function slaPill(value) {
+  if (value === true) return '<span class="pill ok">met</span>';
+  if (value === false) return '<span class="pill bad">breach</span>';
+  return '<span class="pill muted">—</span>';
+}
+
+function rateBar(value, target=95) {
+  if (value == null) return '<span class="pill muted">—</span>';
+  const cls = value >= target ? '' : value >= 80 ? 'warn' : 'bad';
+  return `<span style="display:inline-flex;align-items:center;gap:6px;">
+    <span>${pct(value)}</span>
+    <span class="rate-bar ${cls}"><span style="width:${Math.min(100, value)}%"></span></span>
+  </span>`;
+}
+
+function kpiClass(rate, target=95) {
+  if (rate == null) return '';
+  if (rate >= target) return '';
+  if (rate >= 80) return 'warn';
+  return 'bad';
+}
+
+function buildKpis(s) {
+  const cards = [
+    {
+      label: 'Orders in range',
+      value: s.total_orders.toLocaleString(),
+      meta: `${s.dispatched} dispatched · ${s.delivered} delivered · ${s.in_transit} in transit`,
+    },
+    {
+      label: 'Warehouse SLA (cut-off 13:00)',
+      value: s.warehouse_sla.rate == null ? '—' : s.warehouse_sla.rate.toFixed(1),
+      unit: s.warehouse_sla.rate == null ? '' : '%',
+      meta: `${s.warehouse_sla.met} / ${s.warehouse_sla.eligible} dispatched on time`,
+      cls: kpiClass(s.warehouse_sla.rate),
+    },
+    {
+      label: 'Delivery SLA (DPD Local, 1 wd)',
+      value: s.delivery_sla.rate == null ? '—' : s.delivery_sla.rate.toFixed(1),
+      unit: s.delivery_sla.rate == null ? '' : '%',
+      meta: `${s.delivery_sla.met} / ${s.delivery_sla.eligible} delivered on time`,
+      cls: kpiClass(s.delivery_sla.rate),
+    },
+    {
+      label: 'Median transit time',
+      value: s.transit_time_hours.median == null ? '—' : s.transit_time_hours.median.toFixed(1),
+      unit: s.transit_time_hours.median == null ? '' : 'h',
+      meta: s.transit_time_hours.p90 == null ? `n = ${s.transit_time_hours.n}` : `P90 ${s.transit_time_hours.p90.toFixed(1)}h · n = ${s.transit_time_hours.n}`,
+    },
+  ];
+  $('kpis').innerHTML = cards.map(c => `
+    <div class="kpi ${c.cls || ''}">
+      <div class="label">${c.label}</div>
+      <div class="value">${c.value}<span class="unit">${c.unit || ''}</span></div>
+      <div class="meta">${c.meta || ''}</div>
+    </div>
+  `).join('');
+}
+
+function buildClientTable(rows) {
+  const tbody = $('client-table').querySelector('tbody');
+  if (!rows.length) { tbody.innerHTML = '<tr><td colspan="8" class="empty">No data in range. Run a sync.</td></tr>'; return; }
+  tbody.innerHTML = rows.map(r => `
+    <tr>
+      <td><strong>${r.client}</strong></td>
+      <td class="num">${r.total_orders.toLocaleString()}</td>
+      <td class="num">${r.dispatched}</td>
+      <td class="num">${r.delivered}</td>
+      <td class="num">${rateBar(r.warehouse_sla_rate)}</td>
+      <td class="num">${rateBar(r.delivery_sla_rate)}</td>
+      <td class="num">${fmt(r.median_transit_hours)}</td>
+      <td class="num">${fmt(r.p90_transit_hours)}</td>
+    </tr>
+  `).join('');
+}
+
+function buildOrdersTable(data) {
+  const tbody = $('orders-table').querySelector('tbody');
+  $('orders-total').textContent = data.total.toLocaleString();
+  if (!data.orders.length) { tbody.innerHTML = '<tr><td colspan="10" class="empty">No orders.</td></tr>'; return; }
+  tbody.innerHTML = data.orders.map(o => `
+    <tr>
+      <td><span class="mono">${o.order_number || o.id}</span></td>
+      <td>${o.client || '—'}</td>
+      <td>${o.courier || '—'}</td>
+      <td><span class="mono" style="color:var(--fg-dim);font-size:11px;">${o.tracking_number || '—'}</span></td>
+      <td class="mono" style="font-size:11px;">${fmtDateTime(o.created_date)}</td>
+      <td class="mono" style="font-size:11px;">${fmtDateTime(o.dispatched_date)}</td>
+      <td class="mono" style="font-size:11px;">${fmtDateTime(o.delivered_date)}</td>
+      <td class="num">${o.transit_hours == null ? '—' : o.transit_hours.toFixed(1) + 'h'}</td>
+      <td>${slaPill(o.warehouse_sla_met)}</td>
+      <td>${slaPill(o.delivery_sla_met)}</td>
+    </tr>
+  `).join('');
+}
+
+function buildQuery() {
+  const p = new URLSearchParams();
+  p.set('days', state.days);
+  if (state.client) p.set('client', state.client);
+  if (state.courier) p.set('courier', state.courier);
+  return p.toString();
+}
+
+async function loadAll() {
+  try {
+    const qs = buildQuery();
+    const [summary, byClient] = await Promise.all([
+      api(`/api/summary?${qs}`),
+      api(`/api/by-client?${qs}`),
+    ]);
+    buildKpis(summary);
+    buildClientTable(byClient);
+    await loadOrders();
+  } catch (e) {
+    toast(`Load failed: ${e.message}`, true);
+  }
+}
+
+async function loadOrders() {
+  const qs = buildQuery() + (state.status ? `&status=${state.status}` : '') + '&limit=200';
+  const data = await api(`/api/orders?${qs}`);
+  buildOrdersTable(data);
+}
+
+async function loadFilters() {
+  try {
+    const [clients, couriers] = await Promise.all([
+      api('/api/clients'),
+      api('/api/couriers'),
+    ]);
+    const cSel = $('filter-client');
+    const krSel = $('filter-courier');
+    clients.forEach(c => { const o = document.createElement('option'); o.value = c; o.textContent = c; cSel.appendChild(o); });
+    couriers.forEach(c => { const o = document.createElement('option'); o.value = c; o.textContent = c; krSel.appendChild(o); });
+  } catch (e) { /* not fatal */ }
+}
+
+async function loadSyncStatus() {
+  try {
+    const s = await api('/api/sync/status');
+    const last = s.mintsoft_last_sync;
+    $('sync-status').textContent = last
+      ? `last sync ${fmtDateTime(last.value)}`
+      : 'no sync yet — click Sync now';
+  } catch (e) {
+    $('sync-status').textContent = 'sync state unknown';
+  }
+}
+
+// ---- Events ----
+$('filter-days').addEventListener('change', e => { state.days = +e.target.value; loadAll(); });
+$('filter-client').addEventListener('change', e => { state.client = e.target.value; loadAll(); });
+$('filter-courier').addEventListener('change', e => { state.courier = e.target.value; loadAll(); });
+$('filter-status').addEventListener('change', e => { state.status = e.target.value; loadOrders(); });
+
+$('btn-sync').addEventListener('click', async () => {
+  const b = $('btn-sync'); b.disabled = true; b.textContent = 'syncing…';
+  try {
+    const r = await api('/api/sync/run', { method: 'POST' });
+    toast(`Sync done. Orders: +${r.mintsoft?.inserted ?? 0} new, ${r.mintsoft?.updated ?? 0} updated. DPD: ${r.dpd?.delivered ?? 0} newly delivered.`);
+    await loadFilters(); await loadSyncStatus(); await loadAll();
+  } catch (e) {
+    toast(`Sync failed: ${e.message}`, true);
+  } finally { b.disabled = false; b.textContent = 'Sync now'; }
+});
+
+$('btn-backfill').addEventListener('click', async () => {
+  if (!confirm('Re-pull the full 90-day window from Mintsoft? This may take several minutes.')) return;
+  const b = $('btn-backfill'); b.disabled = true; b.textContent = 'backfilling…';
+  try {
+    const r = await api('/api/sync/orders?full=true', { method: 'POST' });
+    toast(`Backfill: ${r.fetched} fetched, ${r.inserted} new, ${r.updated} updated.`);
+    await loadFilters(); await loadSyncStatus(); await loadAll();
+  } catch (e) {
+    toast(`Backfill failed: ${e.message}`, true);
+  } finally { b.disabled = false; b.textContent = 'Full backfill'; }
+});
+
+// ---- Init ----
+loadSyncStatus();
+loadFilters().then(loadAll);
+setInterval(loadSyncStatus, 30000);
+</script>
+</body>
+</html>
